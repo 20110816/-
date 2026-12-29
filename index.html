@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>學生時間管理</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#243047;background:#f3f6fb}
+*{box-sizing:border-box}body{margin:0;padding:20px}.wrap{max-width:1120px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:27px;margin:0}.muted{color:#64748b;font-size:13px}
+.panel{background:#fff;border:1px solid #e4eaf3;border-radius:16px;padding:17px;margin:13px 0;box-shadow:0 5px 18px #23395b0a}
+.topgrid{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:11px}
+.tile{background:#f6f8fc;border-radius:12px;padding:14px}.tile small{color:#64748b}.tile strong{display:block;margin-top:5px;font-size:clamp(19px,3vw,27px)}
+#clock{font-variant-numeric:tabular-nums;font-size:clamp(28px,5vw,38px)!important}
+.status{display:inline-block;margin-top:8px;padding:5px 9px;border-radius:20px;background:#e9f1ff;color:#3155a4;font-size:13px}
+button,input{font:inherit}button{border:0;border-radius:10px;padding:9px 13px;background:#315bd6;color:#fff;cursor:pointer}
+button.secondary{background:#edf1f8;color:#26354d}button.danger{background:#fff0f0;color:#a33}
+button:focus,input:focus,textarea:focus{outline:2px solid #8ba8ff;outline-offset:2px}
+table{width:100%;border-collapse:separate;border-spacing:6px;min-width:700px}
+th{font-size:13px;color:#64748b;padding:6px}td{background:#f0f4fb;border:1px solid #dce4f0;border-radius:9px;padding:8px;vertical-align:top;min-width:105px;height:67px}
+td.time{background:#f8fafc;color:#536176;font-weight:650;min-width:115px}
+.cell{width:100%;min-height:45px;border:0;background:transparent;color:#243047;padding:3px;text-align:left;resize:vertical;font:inherit;font-size:14px}
+.cell.empty{color:#9aa5b5;font-style:italic}
+.tablewrap{overflow-x:auto}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.taskform{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.weekbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:12px;background:#f6f8fc;border-radius:12px}.weekbar label{font-size:13px;color:#64748b}.weekbar input,.weekbar select{font:inherit;border:1px solid #d8dfeb;border-radius:9px;padding:8px;background:#fff;color:#243047}.weekinfo{font-size:13px;color:#64748b}
+.goalform{display:grid;grid-template-columns:minmax(180px,1fr) 180px;gap:9px;margin:14px 0}
+.goalform input,.goalform textarea{font:inherit;border:1px solid #d8dfeb;border-radius:9px;padding:10px;min-width:0;width:100%;background:#fff;color:#243047}
+.goalform textarea{grid-column:1/-1;resize:vertical}.goalform button{justify-self:start}
+.goal-card{border:1px solid #e4eaf3;border-radius:12px;padding:13px;margin:10px 0;background:#fbfcff}
+.goal-head{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}.goal-head strong{flex:1;min-width:150px;font-size:16px}.goal-meta{font-size:12px;color:#64748b;margin-top:4px}
+.goal-description{white-space:pre-wrap;color:#536176;font-size:14px;margin:8px 0}
+.goal-progress-row{display:flex;align-items:center;gap:10px;margin-top:10px}.goal-progress-row input[type=range]{flex:1;min-width:80px}.goal-progress-row strong{font-size:13px;min-width:42px;text-align:right}
+.goal-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.goal-actions button{padding:6px 10px;font-size:13px}
+@media(max-width:650px){.goalform{grid-template-columns:1fr}.goalform textarea{grid-column:auto}}
+input[type=text]{border:1px solid #d8dfeb;border-radius:9px;padding:10px;min-width:180px;flex:1}
+ul{list-style:none;padding:0;margin:10px 0 0}li{display:flex;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid #edf0f5}li:last-child{border:0}
+li span{flex:1;overflow-wrap:anywhere}.done{text-decoration:line-through;color:#98a2b3}
+.progress{height:10px;background:#e9eef6;border-radius:20px;overflow:hidden;margin:10px 0 5px}.bar{height:100%;width:0;background:#35a17b;transition:width .2s}
+@media(max-width:650px){body{padding:12px}.topgrid{grid-template-columns:1fr 1fr}.tile:first-child{grid-column:1/-1}.panel{padding:13px}h1{font-size:23px}}
+</style>
+</head>
+<body><div class="wrap">
+<header><div><h1>📚 學生時間管理</h1><div class="muted">分週課表・自動週次・即時上課狀態・每日待辦</div></div>
+<div class="row"><button class="secondary" id="reset">還原初始課表</button></div></header>
+
+<section class="panel">
+ <div class="topgrid">
+  <div class="tile"><small>現在時間</small><strong id="clock">--:--:--</strong><div class="muted" id="date">載入中…</div></div>
+  <div class="tile"><small>目前狀態</small><strong id="period">—</strong><span class="status" id="status">判斷中</span></div>
+  <div class="tile"><small>目前課程</small><strong id="subject">—</strong><div class="muted" id="next">—</div></div>
+ </div>
+</section>
+
+<section class="panel">
+ <div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:20px">每週八節課課表</h2><span class="muted">點選格子即可修改；每週獨立儲存</span></div>
+ <div class="weekbar"><label for="termStart">學期起始日（星期一）</label><input id="termStart" type="date"><label for="weekSelect">查看週次</label><select id="weekSelect"></select><button type="button" class="secondary" id="currentWeek">回到本週</button><span class="weekinfo" id="weekInfo"></span></div>
+ <div class="tablewrap"><table id="schedule"></table></div>
+ <p class="muted">只計算八節上課時間；下課與午休時段不算入節次。空白格代表空堂。修改會自動儲存在此瀏覽器。</p>
+</section>
+
+<section class="panel" id="goalsPanel">
+ <div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:20px">🎯 長期規畫目標</h2><span class="muted">設定目標、期限與進度，持續追蹤</span></div>
+ <form class="goalform" id="goalForm">
+  <input id="goalTitle" type="text" placeholder="目標名稱，例如：完成英文檢定準備" maxlength="100" required>
+  <input id="goalDeadline" type="date" aria-label="目標期限">
+  <textarea id="goalDescription" placeholder="目標內容／執行計畫（選填）" rows="2" maxlength="500"></textarea>
+  <button type="submit">新增長期目標</button>
+ </form>
+ <div id="goalList"></div><p class="muted" id="goalEmpty">目前還沒有長期目標，可以先新增一項。</p>
+</section>
+
+<section class="panel">
+ <div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:20px">今日待辦事項</h2><span class="muted" id="dayLabel"></span></div>
+ <form class="taskform" id="taskForm"><input id="taskInput" type="text" placeholder="輸入今天要完成的事項…" maxlength="120" required><button type="submit">新增事項</button></form>
+ <div class="row" style="justify-content:space-between"><strong id="progressText">完成率 0%</strong><span class="muted" id="taskCount">0 / 0 項</span></div>
+ <div class="progress"><div class="bar" id="progressBar"></div></div>
+ <ul id="tasks"></ul><p class="muted" id="empty">今天還沒有待辦事項。</p>
+</section>
+<footer class="muted" style="text-align:center;padding:8px 0 20px">資料自動儲存在目前裝置的瀏覽器；清除瀏覽器資料或更換裝置可能會使資料無法保留。</footer>
+</div>
+<script>
+const days=['星期一','星期二','星期三','星期四','星期五'];
+// 八節課時間；節間下課與午休不列入節次
+const periods=[
+ {start:'08:20',end:'09:10'},{start:'09:15',end:'10:05'},
+ {start:'10:10',end:'11:00'},{start:'11:10',end:'12:00'},
+ {start:'13:15',end:'14:05'},{start:'14:10',end:'15:00'},
+ {start:'15:05',end:'15:55'},{start:'16:00',end:'16:50'}
+];
+const initial=[
+ ['數學','經典閱讀','生涯探索','','數學'],
+ ['數學','國文','','','國文'],
+ ['歷史','國文','健康生活','',''],
+ ['英文','','健康生活','',''],
+ ['國文','資訊科技','英文','',''],
+ ['公民與社會','資訊科技','英文','',''],
+ ['','歷史','公民與社會','全校時間',''],
+ ['社會情緒學習','','','全校時間','']
+];
+const $=id=>document.getElementById(id);
+const dateKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+let legacySchedule=JSON.parse(localStorage.getItem('studentScheduleV2')||'null');
+let weekSchedules=JSON.parse(localStorage.getItem('studentWeekSchedulesV1')||'null')||{'1':(legacySchedule||initial).map(r=>[...r])};
+let termStart=localStorage.getItem('studentTermStartV1')||(()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return dateKey(d)})();
+let selectedWeek=1;
+let schedule=weekSchedules['1'];
+let tasks=JSON.parse(localStorage.getItem('studentDailyTasksV2')||'{}');
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function saveSchedule(){weekSchedules[String(selectedWeek)]=schedule;localStorage.setItem('studentWeekSchedulesV1',JSON.stringify(weekSchedules));localStorage.setItem('studentScheduleV2',JSON.stringify(schedule));updateClock();}
+function weekNumber(date=new Date()){const start=new Date(termStart+'T00:00:00');const target=new Date(date.getFullYear(),date.getMonth(),date.getDate());start.setHours(0,0,0,0);target.setHours(0,0,0,0);return Math.floor((target-start)/(7*86400000))+1;}
+function mondayOfWeek(n){const d=new Date(termStart+'T00:00:00');d.setDate(d.getDate()+(n-1)*7);return d;}
+selectedWeek=Math.max(1,Math.min(60,weekNumber()));if(!weekSchedules[String(selectedWeek)])weekSchedules[String(selectedWeek)]=initial.map(r=>[...r]);schedule=weekSchedules[String(selectedWeek)];
+function renderWeekControls(){const current=Math.max(1,weekNumber());const sel=$('weekSelect');sel.innerHTML='';for(let i=1;i<=Math.max(30,current,selectedWeek);i++){const o=document.createElement('option');o.value=i;o.textContent=`第 ${i} 週${i===current?'（本週）':''}`;sel.append(o);}sel.value=String(selectedWeek);const a=mondayOfWeek(selectedWeek),b=new Date(a);b.setDate(b.getDate()+4);$('weekInfo').textContent=`${dateKey(a)} ～ ${dateKey(b)}${selectedWeek===current?' · 目前週次':''}`;}
+function switchWeek(n){selectedWeek=Math.max(1,Math.min(60,Number(n)||1));if(!weekSchedules[String(selectedWeek)])weekSchedules[String(selectedWeek)]=initial.map(r=>[...r]);schedule=weekSchedules[String(selectedWeek)];renderWeekControls();renderSchedule();updateClock();}
+$('termStart').value=termStart;$('termStart').addEventListener('change',e=>{if(!e.target.value)return;termStart=e.target.value;localStorage.setItem('studentTermStartV1',termStart);switchWeek(Math.max(1,weekNumber()));});$('weekSelect').addEventListener('change',e=>switchWeek(e.target.value));$('currentWeek').addEventListener('click',()=>switchWeek(Math.max(1,weekNumber())));
+function renderSchedule(){
+ let html='<thead><tr><th>節次／時間</th>'+days.map(d=>`<th>${d}</th>`).join('')+'</tr></thead><tbody>';
+ schedule.forEach((row,i)=>{html+=`<tr><td class="time">第 ${i+1} 節<br>${periods[i].start}–${periods[i].end}</td>`;
+ row.forEach((v,j)=>html+=`<td><textarea class="cell ${v?'':'empty'}" aria-label="${days[j]}第${i+1}節" data-r="${i}" data-c="${j}" rows="2" placeholder="空堂">${escapeHtml(v)}</textarea></td>`);
+ html+='</tr>';});$('schedule').innerHTML=html+'</tbody>';
+ $('schedule').querySelectorAll('textarea').forEach(el=>el.addEventListener('change',e=>{
+  const r=+e.target.dataset.r,c=+e.target.dataset.c;schedule[r][c]=e.target.value.trim();saveSchedule();e.target.classList.toggle('empty',!schedule[r][c]);
+ }));
+}
+function minute(s){const [h,m]=s.split(':').map(Number);return h*60+m;}
+function updateClock(){
+ const now=new Date(),day=(now.getDay()+6)%7,mins=now.getHours()*60+now.getMinutes(),sec=String(now.getSeconds()).padStart(2,'0');
+ $('clock').textContent=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${sec}`;
+ $('date').textContent=now.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+ $('dayLabel').textContent=dateKey(now);
+ if(day>4){$('period').textContent='非上課日';$('subject').textContent='—';$('status').textContent='週末／非上課日';$('next').textContent='';return;}
+ const idx=periods.findIndex(p=>mins>=minute(p.start)&&mins<minute(p.end));
+ if(idx>=0){
+  $('period').textContent=`第 ${idx+1} 節`;$('subject').textContent=schedule[idx][day]||'空堂';$('status').textContent='上課中';
+  const remain=minute(periods[idx].end)-mins;
+  $('next').textContent=`本節約剩 ${remain} 分鐘`;
+ }else{
+  const nextIdx=periods.findIndex(p=>mins<minute(p.start));
+  $('period').textContent='下課／午休／非上課時間';$('status').textContent='目前沒有計入節次';
+  $('subject').textContent=nextIdx>=0?'準備下一節':'今日課程已結束';
+  $('next').textContent=nextIdx>=0?`下一節：第 ${nextIdx+1} 節 ${periods[nextIdx].start}`:'';
+ }
+}
+function todayTasks(){return tasks[dateKey(new Date())]||[];}
+function saveTasks(){localStorage.setItem('studentDailyTasksV2',JSON.stringify(tasks));renderTasks();}
+function renderTasks(){
+ const list=todayTasks();$('tasks').innerHTML='';$('empty').style.display=list.length?'none':'block';
+ list.forEach((task,i)=>{
+  const li=document.createElement('li'),cb=document.createElement('input');cb.type='checkbox';cb.checked=task.done;
+  cb.addEventListener('change',()=>{tasks[dateKey(new Date())][i].done=cb.checked;saveTasks();});
+  const span=document.createElement('span');span.textContent=task.text;span.className=task.done?'done':'';
+  const del=document.createElement('button');del.className='danger';del.textContent='刪除';del.addEventListener('click',()=>{tasks[dateKey(new Date())].splice(i,1);saveTasks();});
+  li.append(cb,span,del);$('tasks').append(li);
+ });
+ const done=list.filter(t=>t.done).length,pct=list.length?Math.round(done/list.length*100):0;
+ $('progressText').textContent=`完成率 ${pct}%`;$('taskCount').textContent=`${done} / ${list.length} 項`;$('progressBar').style.width=pct+'%';
+}
+$('taskForm').addEventListener('submit',e=>{e.preventDefault();const text=$('taskInput').value.trim();if(!text)return;const key=dateKey(new Date());if(!tasks[key])tasks[key]=[];tasks[key].push({text,done:false});$('taskInput').value='';saveTasks();});
+let goals=JSON.parse(localStorage.getItem('studentLongTermGoalsV1')||'[]');
+function saveGoals(){localStorage.setItem('studentLongTermGoalsV1',JSON.stringify(goals));renderGoals();}
+function renderGoals(){
+ const list=$('goalList');list.innerHTML='';$('goalEmpty').style.display=goals.length?'none':'block';
+ goals.forEach((goal,index)=>{
+  const card=document.createElement('div');card.className='goal-card';
+  const head=document.createElement('div');head.className='goal-head';
+  const title=document.createElement('strong');title.textContent=goal.title;
+  const meta=document.createElement('span');meta.className='goal-meta';meta.textContent=goal.deadline?`目標期限：${goal.deadline}`:'尚未設定期限';
+  head.append(title,meta);card.append(head);
+  if(goal.description){const desc=document.createElement('div');desc.className='goal-description';desc.textContent=goal.description;card.append(desc);}
+  const progressRow=document.createElement('div');progressRow.className='goal-progress-row';
+  const label=document.createElement('label');label.textContent='完成進度';label.className='muted';
+  const range=document.createElement('input');range.type='range';range.min='0';range.max='100';range.step='5';range.value=goal.progress||0;range.setAttribute('aria-label',`${goal.title}完成進度`);
+  const pct=document.createElement('strong');pct.textContent=`${range.value}%`;
+  range.addEventListener('input',()=>{goal.progress=Number(range.value);pct.textContent=`${range.value}%`;});
+  range.addEventListener('change',()=>saveGoals());
+  progressRow.append(label,range,pct);card.append(progressRow);
+  const actions=document.createElement('div');actions.className='goal-actions';
+  const done=document.createElement('button');done.className='secondary';done.textContent=goal.completed?'標記為進行中':'標記完成';done.addEventListener('click',()=>{goal.completed=!goal.completed;if(goal.completed)goal.progress=100;else if(goal.progress===100)goal.progress=0;saveGoals();});
+  const del=document.createElement('button');del.className='danger';del.textContent='刪除目標';del.addEventListener('click',()=>{if(confirm(`確定刪除「${goal.title}」？`)){goals.splice(index,1);saveGoals();}});
+  const status=document.createElement('span');status.className='goal-meta';status.textContent=goal.completed?'✓ 已完成':(goal.progress||0)>=100?'進度已達 100%':'進行中';
+  actions.append(done,del,status);card.append(actions);if(goal.completed)card.style.opacity='.72';list.append(card);
+ });
+}
+$('goalForm').addEventListener('submit',e=>{e.preventDefault();const title=$('goalTitle').value.trim();if(!title)return;goals.push({title,deadline:$('goalDeadline').value,description:$('goalDescription').value.trim(),progress:0,completed:false,createdAt:dateKey(new Date())});$('goalForm').reset();saveGoals();});
+$('reset').addEventListener('click',()=>{if(confirm('確定還原成最初辨識的課表？目前的課表修改會被覆蓋。')){schedule=initial.map(r=>[...r]);saveSchedule();renderSchedule();}});
+renderWeekControls();renderSchedule();renderTasks();renderGoals();updateClock();setInterval(()=>{updateClock();if($('dayLabel').textContent!==dateKey(new Date()))renderTasks();},1000);
+</script></body></html>
